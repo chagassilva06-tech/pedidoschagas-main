@@ -14,14 +14,17 @@ function apply(theme: Theme) {
 
 function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
-    const saved = localStorage.getItem(KEY) as Theme | null;
+    // The provider is rendered on the server too, where window/localStorage do not exist.
+    if (typeof window === "undefined") return "light";
+
+    const saved = window.localStorage.getItem(KEY) as Theme | null;
     if (saved === "light" || saved === "dark") return saved;
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
 
   useEffect(() => {
     apply(theme);
-    localStorage.setItem(KEY, theme);
+    window.localStorage.setItem(KEY, theme);
   }, [theme]);
 
   const setTheme = useCallback((t: Theme) => setThemeState(t), []);
