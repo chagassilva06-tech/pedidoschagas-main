@@ -8,7 +8,8 @@ import { ordersQuery } from "@/lib/data";
 import { downloadPdf, downloadPdfRows, exportGrouped, exportOrders, fmtDate, fmtNum, percentRecebido, pendente, statusOf, type Order } from "@/lib/orders";
 import { Kpi, PageHeader, uniq } from "@/components/OrderBits";
 import { Button } from "@/components/ui/button";
-import { Confirm } from "@/components/ImportHistory";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_app/relatorios")({
   head: () => ({
@@ -41,6 +42,8 @@ function Relatorios() {
   const [ate, setAte] = useState("");
   const [enviados, setEnviados] = useState<Set<string>>(new Set());
   const [reenviando, setReenviando] = useState(false);
+  const [dialogReenvioAberto, setDialogReenvioAberto] = useState(false);
+  const [fornecedoresSelecionados, setFornecedoresSelecionados] = useState<Set<string>>(new Set());
 
   const pendentes = all.filter((o) => { const s = statusOf(o); return s === "Pendente" || s === "Parcial"; });
   const parciais = all.filter((o) => statusOf(o) === "Parcial");
@@ -66,6 +69,11 @@ function Relatorios() {
     () => parciais.map((o) => ({ o, rest: pendente(o.qtd_solicitada, o.qtd_recebida) })),
     [parciais],
   );
+  const fornecedoresSaldo = useMemo(() => {
+    const nomes = new Set(saldo.map(({ o }) => o.fornecedor?.trim() ?? ""));
+    return [...nomes].sort((a, b) => (a || "Fornecedor não informado").localeCompare(b || "Fornecedor não informado", "pt-BR"));
+  }, [saldo]);
+  const saldoSelecionado = saldo.filter(({ o }) => fornecedoresSelecionados.has(o.fornecedor?.trim() ?? ""));
 
   const stamp = new Date().toISOString().slice(0, 10);
 
@@ -73,18 +81,25 @@ function Relatorios() {
   const exportXls = () => exportOrders(view, `relatorio_pedidos_${filtro}_${stamp}.xlsx`);
 
   const reenviar = async () => {
+    if (saldoSelecionado.length === 0) return;
+
     setReenviando(true);
     try {
       const { data: u } = await supabase.auth.getUser();
       const email = u.user?.email ?? "";
       let ok = 0;
-      for (const { o } of saldo) {
+      let falhas = 0;
+      const idsEnviados: string[] = [];
+      for (const { o } of saldoSelecionado) {
         const { error } = await supabase.from("order_history").insert({ order_id: o.id, action: "Reenvio de saldo restante solicitado", detail: `Saldo pendente: ${pendente(o.qtd_solicitada, o.qtd_recebida)}`, user_email: email });
-        if (!error) ok++;
+        if (error) falhas++;
+        else { ok++; idsEnviados.push(o.id); }
       }
-      setEnviados(new Set(saldo.map(({ o }) => o.id)));
+      setEnviados((prev) => new Set([...prev, ...idsEnviados]));
       setReenviando(false);
-      toast.success(`${ok} reenvio(s) de saldo registrado(s)`);
+      setDialogReenvioAberto(false);
+      if (falhas) toast.error(`${ok} reenvio(s) registrado(s); ${falhas} falharam.`);
+      else toast.success(`${ok} reenvio(s) de saldo registrado(s)`);
       qc.invalidateQueries({ queryKey: ["orders"] });
     } catch {
       setReenviando(false);
@@ -158,11 +173,12 @@ function Relatorios() {
             <p className="mt-1 text-xs text-muted-foreground">{saldo.length} pedido(s) parcialmente recebido(s) · {fmtNum(saldo.reduce((a, s) => a + s.rest, 0))} peças pendentes. O reenvio registra a solicitação no histórico do pedido.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Confirm title="Reenviar saldo restante?" desc={`${saldo.length} pedidos parciais terão a solicitação de saldo registrada.`} okLabel="Reenviar" onOk={reenviar}>
-              <Button disabled={saldo.length === 0 || reenviando}>{reenviando ? "Reenviando…" : "Reenviar saldo"}</Button>
-            </Confirm>
-            <Button variant="outline" onClick={pdfSaldo} disabled={!saldo.length}><FileText className="h-4 w-4" />PDF do saldo</Button>
-            <Button variant="outline" onClick={xlsSaldo} disabled={!saldo.length}><FileSpreadsheet className="h-4 w-4" />Excel do saldo</Button>
+            <Button disabled={saldo.length === 0 || reenviando} onClick={() => {
+              setFornecedoresSelecionados(new Set(fornecedoresSaldo));
+              setDialogReenvioAberto(true);
+            }}>{reenviando ? "Reenviando…" : "Reenviar saldo"}</Button>
+            <Button variant="outline" onClick={pdfSaldo} disabled={!saldo.length}><FileText className="h-4 w-4" />Saldo PDF -</Button>
+            <Button variant="outline" onClick={xlsSaldo} disabled={!saldo.length}><FileSpreadsheet className="h-4 w-4" />Saldo Excel</Button>
           </div>
         </div>
         <div className="max-h-[40vh] overflow-auto">
@@ -185,6 +201,50 @@ function Relatorios() {
           </table>
         </div>
       </section>
+
+      <Dialog open={dialogReenvioAberto} onOpenChange={setDialogReenvioAberto}>
+        <DialogContent className="!flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-md">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Reenviar saldo restante</DialogTitle>
+            <DialogDescription>Selecione os fornecedores para registrar o reenvio do saldo nos pedidos.</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-medium">Enviar para:</h3>
+              <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => {
+                setFornecedoresSelecionados(fornecedoresSelecionados.size === fornecedoresSaldo.length ? new Set() : new Set(fornecedoresSaldo));
+              }}>{fornecedoresSelecionados.size === fornecedoresSaldo.length ? "Limpar seleção" : "Selecionar todos"}</Button>
+            </div>
+            <div className="max-h-[35dvh] space-y-1 overflow-y-auto rounded-md border border-border p-2">
+              {fornecedoresSaldo.map((fornecedor) => {
+                const selecionado = fornecedoresSelecionados.has(fornecedor);
+                const nome = fornecedor || "Fornecedor não informado";
+                const qtdPedidos = saldo.filter(({ o }) => (o.fornecedor?.trim() ?? "") === fornecedor).length;
+                return (
+                  <label key={fornecedor || "sem-fornecedor"} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-sm transition-colors hover:bg-accent">
+                    <Checkbox checked={selecionado} onCheckedChange={(checked) => {
+                      setFornecedoresSelecionados((prev) => {
+                        const next = new Set(prev);
+                        if (checked) next.add(fornecedor);
+                        else next.delete(fornecedor);
+                        return next;
+                      });
+                    }} />
+                    <span className="min-w-0 flex-1 truncate">{nome}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{qtdPedidos} pedido(s)</span>
+                  </label>
+                );
+              })}
+              {fornecedoresSaldo.length === 0 && <p className="p-3 text-sm text-muted-foreground">Nenhum fornecedor com saldo disponível.</p>}
+            </div>
+            <p className="text-xs text-muted-foreground">{saldoSelecionado.length} pedido(s) selecionado(s) para reenvio.</p>
+          </div>
+          <DialogFooter className="shrink-0 pt-2">
+            <Button type="button" variant="outline" onClick={() => setDialogReenvioAberto(false)} disabled={reenviando}>Cancelar</Button>
+            <Button type="button" onClick={reenviar} disabled={!saldoSelecionado.length || reenviando}>{reenviando ? "Reenviando…" : "Confirmar reenvio"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { ordersQuery } from "@/lib/data";
 import { ageBucket, ageDays, fmtDate, fmtNum, fmtPct, groupBy, LATE_DAYS, percentRecebido, pendente, statusOf } from "@/lib/orders";
 import { FileSpreadsheet } from "lucide-react";
 import { Kpi, PageHeader, uniq } from "@/components/OrderBits";
-import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/_app/dashboard")({
   head: () => ({
@@ -19,19 +18,12 @@ export const Route = createFileRoute("/_app/dashboard")({
   component: Dashboard,
 });
 
-function firstName(email?: string | null) {
-  const raw = email?.split("@")[0] ?? "Francisco";
-  const cleaned = raw.split(/[._\d]+/).filter((p) => p && p.length > 1)[0] ?? raw;
-  return (cleaned || "Francisco").replace(/^./, (c) => c.toUpperCase());
-}
-
 function Dashboard() {
   const { data: all = [], isLoading } = useQuery(ordersQuery);
   const [forn, setForn] = useState("");
   const [comp, setComp] = useState("");
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
-  const { user } = useAuth();
 
   const orders = useMemo(
     () => all.filter((o) => (!forn || o.fornecedor === forn) && (!comp || o.comprador === comp) && (!de || (o.data_geracao ?? "") >= de) && (!ate || (o.data_geracao ?? "") <= ate)),
@@ -65,7 +57,7 @@ function Dashboard() {
   return (
     <div>
       <PageHeader
-        title={`Olá, ${firstName(user?.email)}!`}
+        title="Olá, Francisco!"
         subtitle={`Gestão de Pedidos — ${new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}`}
       />
       <div className="card-soft mb-6 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
