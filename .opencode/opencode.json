@@ -1,0 +1,20 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "neko_lovable_cloud": {
+      "type": "remote",
+      "url": "http://127.0.0.1:63852/mcp",
+      "headers": {
+        "x-neko-mcp-secret": "1402f22e5162369b139deb5e55d56b7f007fbf146f4335a2ae0fff1cbda54f1d"
+      },
+      "enabled": true,
+      "timeout": 300000
+    }
+  },
+  "permission": {
+    "neko_lovable_cloud_*": "allow",
+    "neko_lovable_cloud_ver_estrutura_do_banco": "allow",
+    "neko_lovable_cloud_consultar_dados": "allow",
+    "neko_lovable_cloud_alterar_banco": "allow"
+  }
+}
