@@ -88,22 +88,23 @@ function Login() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] ring-1 ring-border/60">
-        <div className="mb-6 flex items-center gap-3">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background px-4 py-6">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] ring-1 ring-border/60 sm:p-6">
+        <div className="mb-4 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md">
             <PackageCheck className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold">Gestão de Pedidos</h1>
+            <h1 className="text-lg font-semibold leading-tight">Gestão de Pedidos</h1>
             <p className="text-xs text-muted-foreground">{mode === "in" ? "Entre com sua conta" : "Criar conta"}</p>
           </div>
         </div>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="space-y-3.5" autoComplete="on">
           <div className="space-y-1.5">
             <Label htmlFor="email">E-mail</Label>
             <Input
               id="email"
+              name="email"
               type="email"
               required
               value={email}
@@ -116,6 +117,7 @@ function Login() {
             <div className="relative">
               <Input
                 id="pw"
+                name="password"
                 type={showPassword ? "text" : "password"}
                 required
                 minLength={6}
@@ -152,7 +154,7 @@ function Login() {
         </form>
         {mode === "in" && (
           <>
-            <div className="relative my-5">
+            <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">
                 <span className="w-full border-t border-border" />
               </div>
@@ -163,7 +165,7 @@ function Login() {
             <Button
               type="button"
               variant="outline"
-              className="w-full"
+              className="w-full disabled:opacity-100"
               onClick={signInWithGoogle}
               disabled={busy || busyGoogle}
             >
@@ -172,14 +174,14 @@ function Login() {
           </>
         )}
         <button
-          className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-primary"
+          className="mt-3 w-full text-center text-sm text-muted-foreground hover:text-primary"
           onClick={() => setMode(mode === "in" ? "up" : "in")}
           type="button"
         >
           {mode === "in" ? "Primeiro acesso? Criar conta" : "Já tenho conta"}
         </button>
       </div>
-      <p className="mt-8 text-xs text-muted-foreground">Desenvolvido por Francisco Chagas</p>
+      <p className="mt-6 text-xs text-muted-foreground">Desenvolvido por Francisco Chagas</p>
     </div>
   );
 }
