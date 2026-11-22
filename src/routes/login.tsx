@@ -26,7 +26,6 @@ function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [busyGoogle, setBusyGoogle] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,20 +69,6 @@ function Login() {
       toast.error((err as Error).message);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const signInWithGoogle = async () => {
-    setBusyGoogle(true);
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: `${window.location.origin}/dashboard` },
-      });
-      if (error) throw error;
-    } catch (err) {
-      toast.error((err as Error).message);
-      setBusyGoogle(false);
     }
   };
 
@@ -148,31 +133,10 @@ function Login() {
               </button>
             </div>
           )}
-          <Button type="submit" className="w-full" disabled={busy || busyGoogle}>
+          <Button type="submit" className="w-full" disabled={busy}>
             {mode === "in" ? "Entrar" : "Criar conta"}
           </Button>
         </form>
-        {mode === "in" && (
-          <>
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-card px-2 text-muted-foreground">ou</span>
-              </div>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full disabled:opacity-100"
-              onClick={signInWithGoogle}
-              disabled={busy || busyGoogle}
-            >
-              {busyGoogle ? "Abrindo Google…" : "Acessar com Google"}
-            </Button>
-          </>
-        )}
         <button
           className="mt-3 w-full text-center text-sm text-muted-foreground hover:text-primary"
           onClick={() => setMode(mode === "in" ? "up" : "in")}
