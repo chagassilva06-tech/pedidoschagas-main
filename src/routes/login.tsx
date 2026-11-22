@@ -1,11 +1,11 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Eye, EyeOff, PackageCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PackageCheck } from "lucide-react";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -24,7 +24,9 @@ function Login() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [busyGoogle, setBusyGoogle] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +37,11 @@ function Login() {
         if (error) throw error;
         nav({ to: "/dashboard" });
       } else {
-        const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: window.location.origin },
+        });
         if (error) throw error;
         toast.success("Conta criada. Confirme seu e-mail para entrar.");
         setMode("in");
@@ -47,22 +53,129 @@ function Login() {
     }
   };
 
+  const forgotPassword = async () => {
+    const trimmed = email.trim();
+    if (!trimmed) {
+      toast.error("Informe seu e-mail para recuperar a senha.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(trimmed, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+      toast.success("Enviamos um link de recuperação para o seu e-mail.");
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    setBusyGoogle(true);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/dashboard` },
+      });
+      if (error) throw error;
+    } catch (err) {
+      toast.error((err as Error).message);
+      setBusyGoogle(false);
+    }
+  };
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-8">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] ring-1 ring-border/60">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground"><PackageCheck className="h-5 w-5" /></div>
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md">
+            <PackageCheck className="h-5 w-5" />
+          </div>
           <div>
             <h1 className="text-lg font-semibold">Gestão de Pedidos</h1>
             <p className="text-xs text-muted-foreground">{mode === "in" ? "Entre com sua conta" : "Criar conta"}</p>
           </div>
         </div>
         <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-1.5"><Label htmlFor="email">E-mail</Label><Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="pw">Senha</Label><Input id="pw" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-          <Button type="submit" className="w-full" disabled={busy}>{mode === "in" ? "Entrar" : "Criar conta"}</Button>
+          <div className="space-y-1.5">
+            <Label htmlFor="email">E-mail</Label>
+            <Input
+              id="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="pw">Senha</Label>
+            <div className="relative">
+              <Input
+                id="pw"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete={mode === "in" ? "current-password" : "new-password"}
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:text-foreground"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+          {mode === "in" && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+                onClick={forgotPassword}
+                disabled={busy}
+              >
+                Esqueci minha senha
+              </button>
+            </div>
+          )}
+          <Button type="submit" className="w-full" disabled={busy || busyGoogle}>
+            {mode === "in" ? "Entrar" : "Criar conta"}
+          </Button>
         </form>
-        <button className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-primary" onClick={() => setMode(mode === "in" ? "up" : "in")}>
+        {mode === "in" && (
+          <>
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-card px-2 text-muted-foreground">ou</span>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={signInWithGoogle}
+              disabled={busy || busyGoogle}
+            >
+              {busyGoogle ? "Abrindo Google…" : "Acessar com Google"}
+            </Button>
+          </>
+        )}
+        <button
+          className="mt-4 w-full text-center text-sm text-muted-foreground hover:text-primary"
+          onClick={() => setMode(mode === "in" ? "up" : "in")}
+          type="button"
+        >
           {mode === "in" ? "Primeiro acesso? Criar conta" : "Já tenho conta"}
         </button>
       </div>
