@@ -201,3 +201,7 @@
     @apply text-right tabular-nums;
   }
 }
+
+#lovable-badge {
+  display: none !important;
+}
